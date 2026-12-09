@@ -16,29 +16,6 @@ Server::~Server() {
         close(srvSocket);
 }
 
-void Server::init() {
-    srvSocket = socket(AF_INET, SOCK_STREAM, 0);
-    if (srvSocket < 0)
-        throw std::runtime_error(std::string("socket: ") + strerror(errno));
-
-    int opt = 1;
-    if (setsockopt(srvSocket, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) < 0)
-        throw std::runtime_error(std::string("setsockopt: ") + strerror(errno));
-
-    sockaddr_in addr;
-    memset(&addr, 0, sizeof(addr));
-    addr.sin_family = AF_INET;
-    addr.sin_port = htons(port);
-    addr.sin_addr.s_addr = INADDR_ANY;
-
-    if (bind(srvSocket, (sockaddr *)&addr, sizeof(addr)) < 0)
-        throw std::runtime_error(std::string("bind: ") + strerror(errno));
-    if (listen(srvSocket, SOMAXCONN) < 0)
-        throw std::runtime_error(std::string("listen: ") + strerror(errno));
-    if (fcntl(srvSocket, F_SETFL, O_NONBLOCK) < 0)
-        throw std::runtime_error(std::string("fcntl: ") + strerror(errno));
-}
-
 //notify users and leave all channels and mark dead and actual close/delete happens in reapDead()
 void Server::disconnect(Client *c, const std::string &reason) {
     if (c->isDead())
@@ -89,11 +66,17 @@ void Server::handleRead(Client *c) {
         disconnect(c, "Connection closed");
         return;
     }
+    // std::cout << bytes << "\n";
     if (bytes < 0)
         return;
 
     std::string &in = c->getInbuf();
     in.append(buf, bytes);
+
+    if (!c->isDead() && in.size() > 512) {
+        std::cout << "is alive" << "\n";
+        disconnect(c, "Input line too long");
+    }
 
     size_t pos;
     while (!c->isDead() && (pos = in.find('\n')) != std::string::npos) {
@@ -104,15 +87,36 @@ void Server::handleRead(Client *c) {
         if (!line.empty())
             handleLine(c, line);
     }
-    if (!c->isDead() && in.size() > 512)
-        disconnect(c, "Input line too long");
 }
 
 void Server::flush(Client *c) {
     std::string &out = c->getOutbuf();
     ssize_t n = send(c->getFd(), out.data(), out.size(), 0);
     if (n > 0)
-        out.erase(0, n);  
+        out.erase(0, n);
+}
+
+void Server::init() {
+    srvSocket = socket(AF_INET, SOCK_STREAM, 0);
+    if (srvSocket < 0)
+        throw std::runtime_error(std::string("socket: ") + strerror(errno));
+
+    int opt = 1;
+    if (setsockopt(srvSocket, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) < 0)
+        throw std::runtime_error(std::string("setsockopt: ") + strerror(errno));
+
+    sockaddr_in addr;
+    memset(&addr, 0, sizeof(addr));
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(port);
+    addr.sin_addr.s_addr = INADDR_ANY;
+
+    if (bind(srvSocket, (sockaddr *)&addr, sizeof(addr)) < 0)
+        throw std::runtime_error(std::string("bind: ") + strerror(errno));
+    if (listen(srvSocket, SOMAXCONN) < 0)
+        throw std::runtime_error(std::string("listen: ") + strerror(errno));
+    if (fcntl(srvSocket, F_SETFL, O_NONBLOCK) < 0)
+        throw std::runtime_error(std::string("fcntl: ") + strerror(errno));
 }
 
 void Server::start() {

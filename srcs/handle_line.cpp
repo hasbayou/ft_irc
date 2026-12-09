@@ -5,11 +5,6 @@ void Server::handleLine(Client *c, std::string &line) {
     Args args;
     size_t i = 0;
 
-    if (line[0] == ':') {
-        i = line.find(' ');
-        if (i == std::string::npos)
-            return;
-    }
     while (i < line.size()) {
         while (i < line.size() && line[i] == ' ')
             i++;
