@@ -73,13 +73,12 @@ void Server::handleRead(Client *c) {
     std::string &in = c->getInbuf();
     in.append(buf, bytes);
 
-    if (!c->isDead() && in.size() > 512) {
-        std::cout << "is alive" << "\n";
-        disconnect(c, "Input line too long");
-    }
-
     size_t pos;
     while (!c->isDead() && (pos = in.find('\n')) != std::string::npos) {
+        if (pos + 1 > 512) {
+            disconnect(c, "input line too long");
+            return;
+        }
         std::string line = in.substr(0, pos);
         in.erase(0, pos + 1);
         if (!line.empty() && line[line.size() - 1] == '\r')
@@ -87,6 +86,8 @@ void Server::handleRead(Client *c) {
         if (!line.empty())
             handleLine(c, line);
     }
+    if (!c->isDead() && in.size() > 512)
+        disconnect(c, "Input line too long");
 }
 
 void Server::flush(Client *c) {
