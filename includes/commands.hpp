@@ -29,10 +29,10 @@ class Cmd {
         static void user(Client *c, Args &a);
         static void quit(Client *c, Args &a, Server &srv);
         static void ping(Client *c, Args &a);
-        //channels && messages
+         //channels && messages
         static void join(Client *c, Args &a, Server &srv);
         static void privmsg(Client *c, Args &a, Server &srv);
-        //operator cmds
+         //operator cmds
         static void kick(Client *c, Args &a, Server &srv);
         static void invite(Client *c, Args &a, Server &srv);
         static void topic(Client *c, Args &a, Server &srv);

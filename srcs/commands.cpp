@@ -86,8 +86,8 @@ void Cmd::topic(Client *c, Args &a, Server &srv) {
     if (ch->isTopicRestricted() && !ch->isOperator(c))
         return c->appendToOutbuf(reply(c, "482", ch->getName() + " :You're not channel operator"));
 
+    if (a.size() < 2)
+        return sendTopic(c, ch);
     ch->setTopic(a[1]);
     ch->broadcast(":" + c->getPrefix() + " TOPIC " + ch->getName() + " :" + a[1] + "\r\n");
 }
-
-//mode
