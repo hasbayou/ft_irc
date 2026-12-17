@@ -66,7 +66,6 @@ void Server::handleRead(Client *c) {
         disconnect(c, "Connection closed");
         return;
     }
-    // std::cout << bytes << "\n";
     if (bytes < 0)
         return;
 
