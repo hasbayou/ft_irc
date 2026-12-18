@@ -35,6 +35,7 @@ void Server::disconnect(Client *c, const std::string &reason) {
         } else
             ++it;
     }
+    flush(c);
     c->getOutbuf().clear();
     c->setDead(true);
 }
