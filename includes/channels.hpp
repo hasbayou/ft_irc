@@ -32,8 +32,8 @@ class Channel {
         std::vector<Client *> &getMembers() { return members; }
         
         void setTopic(std::string &t) { topic = t; }
-        void setPassword(std::string &k) { key = k; }
-        void setlimiy(size_t l) { limit = l; }
+        void setPassword(const std::string &k) { key = k; }
+        void setLimit(size_t l) { limit = l; }
         void setInviteOnly(bool v) { inviteOnly = v;}
         void setTopicRestricted(bool v) { topicRestricted = v; }
 

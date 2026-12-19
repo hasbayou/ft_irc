@@ -83,11 +83,10 @@ void Cmd::topic(Client *c, Args &a, Server &srv) {
     Channel *ch = joinedChannel(c, a[0], srv);
     if (!ch)
         return;
+    if (a.size() < 2) //viewing is always allowed, +t only restricts changing it
+        return sendTopic(c, ch);
     if (ch->isTopicRestricted() && !ch->isOperator(c))
         return c->appendToOutbuf(reply(c, "482", ch->getName() + " :You're not channel operator"));
-
-    if (a.size() < 2)
-        return sendTopic(c, ch);
     ch->setTopic(a[1]);
     ch->broadcast(":" + c->getPrefix() + " TOPIC " + ch->getName() + " :" + a[1] + "\r\n");
 }

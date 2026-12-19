@@ -50,8 +50,8 @@ void Server::handleLine(Client *c, std::string &line) {
         Cmd::invite(c, args, *this);
     else if (cmd == "TOPIC")
         Cmd::topic(c, args, *this);
-    // else if (cmd == "MODE")
-    //     Cmd::mode(c, args, *this);
+    else if (cmd == "MODE")
+        Cmd::mode(c, args, *this);
     else
         c->appendToOutbuf(reply(c, "421", cmd + " :Unknown command"));
 }

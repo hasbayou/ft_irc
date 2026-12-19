@@ -48,6 +48,8 @@ Channel *Server::getChannel(const std::string &name) {
 }
 
 Client *Server::getClientByNick(const std::string &nick) {
+    if (nick.empty()) //otherwise it would match clients that havent sent NICK yet
+        return NULL;
     std::string low = strToLower(nick);
     for (std::map<int, Client *>::iterator it = clients.begin(); it != clients.end(); ++it) {
         Client *c = it->second;
@@ -73,7 +75,7 @@ std::vector<Client *> Server::getPeers(Client *c) {
 
 void Server::reapDead() {
     for (std::map<int, Client *>::iterator it = clients.begin(); it != clients.end();) {
-        if (it->second->isDead()) {
+        if (it->second->isDead() && it->second->getOutbuf().empty()) { //wait until the goodbye is sent
             close(it->first);
             delete it->second;
             clients.erase(it++);

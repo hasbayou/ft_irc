@@ -29,7 +29,7 @@ class Server {
         Server(const Server &);
         Server &operator=(const Server &);
 
-        void acceptClients();
+        void acceptClient();
         void handleRead(Client *c);
         void handleLine(Client *c, std::string &line);
         void flush(Client *c);

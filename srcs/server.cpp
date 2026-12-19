@@ -16,7 +16,9 @@ Server::~Server() {
         close(srvSocket);
 }
 
-//notify users and leave all channels and mark dead and actual close/delete happens in reapDead()
+//notify users, leave all channels and mark dead
+//whatever is left in outbuf (like the ERROR from QUIT) is sent later, when poll() says the fd is writable,
+//and the actual close/delete happens in reapDead() once outbuf is empty
 void Server::disconnect(Client *c, const std::string &reason) {
     if (c->isDead())
         return;
@@ -35,27 +37,24 @@ void Server::disconnect(Client *c, const std::string &reason) {
         } else
             ++it;
     }
-    flush(c);
-    c->getOutbuf().clear();
     c->setDead(true);
 }
 
-void Server::acceptClients() {
-    while (true) {
-        sockaddr_in addr;
-        socklen_t len = sizeof(addr);
-        int fd = accept(srvSocket, (sockaddr *)&addr, &len);
-        if (fd < 0)
-            break;
-        if (fcntl(fd, F_SETFL, O_NONBLOCK) < 0) {
-            close(fd);
-            continue;
-        }
-        Client *c = new Client(fd);
-        c->setHostname(inet_ntoa(addr.sin_addr));
-        clients[fd] = c;
-        std::cout << "Client connected (fd " << fd << ")" << std::endl;
+//one accept() per POLLIN on the listening socket, if more clients are waiting poll() reports it again next loop
+void Server::acceptClient() {
+    sockaddr_in addr;
+    socklen_t len = sizeof(addr);
+    int fd = accept(srvSocket, (sockaddr *)&addr, &len);
+    if (fd < 0)
+        return;
+    if (fcntl(fd, F_SETFL, O_NONBLOCK) < 0) {
+        close(fd);
+        return;
     }
+    Client *c = new Client(fd);
+    c->setHostname(inet_ntoa(addr.sin_addr));
+    clients[fd] = c;
+    std::cout << "Client connected (fd " << fd << ")" << std::endl;
 }
 
 void Server::handleRead(Client *c) {
@@ -131,7 +130,9 @@ void Server::start() {
         for (std::map<int, Client *>::iterator it = clients.begin(); it != clients.end(); ++it) {
             pollfd p;
             p.fd = it->first;
-            p.events = POLLIN;
+            p.events = 0;
+            if (!it->second->isDead()) //dead clients are only still here to send what's left in outbuf
+                p.events |= POLLIN;
             if (!it->second->getOutbuf().empty())
                 p.events |= POLLOUT;
             p.revents = 0;
@@ -147,10 +148,18 @@ void Server::start() {
         for (size_t i = 1; i < pfds.size(); i++) {
             Client *c = clients[pfds[i].fd];
             short ev = pfds[i].revents;
-            if (!ev || c->isDead())
+            if (!ev)
                 continue;
+            if (c->isDead()) {
+                //last chance to send the goodbye, after one try (or a hangup) drop the rest so reapDead() closes it
+                if (ev & POLLOUT)
+                    flush(c);
+                c->getOutbuf().clear();
+                continue;
+            }
             if (ev & (POLLERR | POLLNVAL)) {
                 disconnect(c, "Connection error");
+                c->getOutbuf().clear(); //socket is broken, nothing more can be sent
                 continue;
             }
             if (ev & (POLLIN | POLLHUP))
@@ -160,6 +169,6 @@ void Server::start() {
         }
         reapDead();
         if (pfds[0].revents & POLLIN)
-            acceptClients();
+            acceptClient();
     }
 }
